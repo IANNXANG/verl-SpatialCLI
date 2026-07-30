@@ -244,6 +244,8 @@ async def test_agent_loop_extra_fields_schema_stable_for_training_concat_on_cpu(
         "min_global_steps",
         "max_global_steps",
         "extras",
+        "reward_response",
+        "mobot_tool_call_count",
     )
     for key in stable_keys:
         assert key in merged.non_tensor_batch, f"missing key in merged batch: {key}"

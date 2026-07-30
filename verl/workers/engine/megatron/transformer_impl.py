@@ -722,6 +722,7 @@ class MegatronEngine(BaseEngine):
 
     def get_per_tensor_param(self, base_sync_done=False, **kwargs):
         peft_config = None
+        stream_grouped_experts_per_expert = kwargs.get("stream_grouped_experts_per_expert", False)
         non_merge_lora_sync = self.peft_cls is not None and not self.model_config.lora.get("merge", False)
         adapter_only = base_sync_done and non_merge_lora_sync
         if non_merge_lora_sync:
@@ -734,9 +735,16 @@ class MegatronEngine(BaseEngine):
             per_tensor_param = self.bridge.export_adapter_weights(self.module)
         else:
             per_tensor_param = (
-                self.bridge.export_hf_weights(self.module, merge_adapter_weights=False)
+                self.bridge.export_hf_weights(
+                    self.module,
+                    merge_adapter_weights=False,
+                    stream_grouped_experts_per_expert=stream_grouped_experts_per_expert,
+                )
                 if non_merge_lora_sync
-                else self.bridge.export_hf_weights(self.module)
+                else self.bridge.export_hf_weights(
+                    self.module,
+                    stream_grouped_experts_per_expert=stream_grouped_experts_per_expert,
+                )
             )
             if non_merge_lora_sync:
                 per_tensor_param = add_base_layer_suffix(

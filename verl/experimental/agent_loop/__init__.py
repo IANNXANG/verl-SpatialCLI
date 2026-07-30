@@ -21,8 +21,9 @@ from .agent_loop import (
 )
 from .single_turn_agent_loop import SingleTurnAgentLoop
 from .tool_agent_loop import ToolAgentLoop
+from .mobot_agent_loop import MoBotAgentLoop
 
-_ = [SingleTurnAgentLoop, ToolAgentLoop]
+_ = [SingleTurnAgentLoop, ToolAgentLoop, MoBotAgentLoop]
 
 __all__ = [
     "AgentLoopBase",

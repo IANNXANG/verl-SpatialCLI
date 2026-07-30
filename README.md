@@ -1,3 +1,5 @@
+> **SpatialCLI fork:** This repository is the SpatialCLI training fork of [verl](https://github.com/verl-project/verl), based on upstream `main` commit `f65b2cea`. It adds SpatialCLI agent loops, tool integration, reward functions, and associated tests.
+
 <div align="center">
  👋 Hi, everyone!
     verl is a RL training library initiated by <b>ByteDance Seed team</b> and maintained by the verl community.

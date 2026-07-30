@@ -72,6 +72,10 @@ class CustomAsyncServerConfig(BaseConfig):
 class AgentLoopConfig(BaseConfig):
     num_workers: int = 8
     default_agent_loop: str = "single_turn_agent"
+    # Exact data_source -> agent-loop routing. Dataset-provided ``agent_name``
+    # still takes precedence; unmatched sources use ``default_agent_loop``.
+    data_source_agent_loops: dict[str, str] = field(default_factory=dict)
+    max_tool_calls: int = 5
     agent_loop_config_path: Optional[str] = None
     custom_async_server: CustomAsyncServerConfig = field(default_factory=CustomAsyncServerConfig)
     # Fully qualified class name for custom AgentLoopManager (e.g., "mypackage.module.MyManager").

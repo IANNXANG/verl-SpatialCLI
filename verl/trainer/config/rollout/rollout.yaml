@@ -236,6 +236,13 @@ agent:
   # default agent loop to use if `agent_name` not set in RL dataset
   default_agent_loop: single_turn_agent
 
+  # Optional exact data_source -> agent-loop routing. This lets one validation
+  # mixture combine agentic and direct samples without rewriting parquet files.
+  data_source_agent_loops: {}
+
+  # Shared logical tool-call budget for budget-aware agent loops.
+  max_tool_calls: 5
+
   # custom agent loop config path, which should contain list of configs to initialize AgentLoop instances.
   # https://hydra.cc/docs/advanced/instantiate_objects/overview/
   #

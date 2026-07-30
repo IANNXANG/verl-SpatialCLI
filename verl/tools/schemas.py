@@ -15,11 +15,16 @@
 import json
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class OpenAIFunctionPropertySchema(BaseModel):
     """The schema of a parameter in OpenAI format."""
+
+    # Preserve standard nested JSON Schema constraints such as ``items``,
+    # ``minimum``, ``minItems`` and ``uniqueItems`` instead of silently
+    # dropping them while validating a tool config.
+    model_config = ConfigDict(extra="allow")
 
     # Union's type is list[str], e.g. ["integer", "number"] for int | float unions.
     type: str | list[str]

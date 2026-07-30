@@ -45,7 +45,7 @@ def default_compute_score(
         from . import gsm8k
 
         res = gsm8k.compute_score(solution_str, ground_truth)
-    elif data_source in ["lighteval/MATH", "DigitalLearningGmbH/MATH-lighteval", "HuggingFaceH4/MATH-500"]:
+    elif data_source in ["lighteval/MATH", "DigitalLearningGmbH/MATH-lighteval", "HuggingFaceH4/MATH-500", "VLN"]:
         from . import math_reward
 
         res = math_reward.compute_score(solution_str, ground_truth)
@@ -102,6 +102,129 @@ def default_compute_score(
         from . import search_r1_like_qa_em
 
         res = search_r1_like_qa_em.compute_score(solution_str, ground_truth)
+    elif data_source in [
+        "Cambrian7M_VQA",
+        "Vlaser_VQA",
+        "VST500K_VQA",
+    ]:
+        from . import vqa_boxed
+
+        res = vqa_boxed.compute_score(solution_str, ground_truth)
+    elif data_source in [
+        "Cambrian7M_MCQ",
+        "Vlaser_MCQ",
+        "VST500K_MCQ",
+        "CV-Bench-3D",
+        "CV-Bench-2D",
+        "ERQA",
+        "ERQA-like",
+        "EmbSpatialBench",
+        "EmbSpatial-SFT-MCQ",
+        "MMSIBench_wo_circular",
+        "MMSI-Bench-Motion-Cam",
+        "MMSI-Bench-Motion-Cam-Agent",
+        "MMSI-Bench-Pos-Cam-Cam",
+        "MMSI-Bench-Pos-Cam-Cam-Agent",
+        "3DSRBench",
+        "ViewSpatialBench",
+        "ViewSpatialBench-Camera-Object-Orientation",
+        "ViewSpatialBench-Camera-Object-Orientation-Agent",
+        "MindCube-Train-JSON",
+        "MindCube-Train-JSON-Agent",
+        "MindCube-Other-JSON",
+        "MindCube-Other-JSON-Agent",
+        "MindCubeBench-JSON",
+        "MindCubeBench-JSON-Agent",
+        "SenseNova-SI-8M_MCQ",
+        "SpatialCLI-Bench",
+        "SpatialCLI-Bench-Agent",
+        "SpatialCLI-Train",
+        "SpatialCLI-Train-Agent",
+    ]:
+        from . import mcq_answer
+
+        res = mcq_answer.compute_score(solution_str, ground_truth)
+    elif data_source in [
+        "DA-2K-like",
+        "DA-2K-like-Agent",
+        "DA-2K",
+        "DA-2K-Agent",
+        "DA-2K-like-ref",
+    ]:
+        from . import da2k_like
+
+        res = da2k_like.compute_score(solution_str, ground_truth, extra_info=extra_info)
+    elif data_source in [
+        "qwen_grounding_point_2d",
+        "RefSpatial-Grounding-PointPrompt",
+        "RefSpatial-Grounding-ExpandedSample",
+        "RefSpatial-Grounding-2D-reasoning_template_qa",
+        "RefSpatial-Grounding-3D-reasoning_template_qa",
+        "RefSpatial-Grounding-3D-vacant_qa",
+        "RefSpatial-Grounding-Simulator-metadata",
+    ]:
+        from . import qwen_grounding_point_2d
+
+        res = qwen_grounding_point_2d.compute_score(solution_str, ground_truth)
+    elif data_source in [
+        "qwen_grounding_point_in_bbox_2d",
+        "RefSpatial-Grounding-PointPrompt-BBox",
+        "RefSpatial-Grounding-2D-reasoning_template_qa-BBox",
+        "RefSpatial-Grounding-3D-reasoning_template_qa-BBox",
+        "RefSpatial-Grounding-3D-vacant_qa-BBox",
+        "RefSpatial-Grounding-Simulator-metadata-BBox",
+    ]:
+        from . import qwen_grounding_point_in_bbox_2d
+
+        res = qwen_grounding_point_in_bbox_2d.compute_score(solution_str, ground_truth)
+    elif data_source in [
+        "qwen_grounding_point_in_mask_2d",
+        "RefSpatial-Bench-Location",
+        "RefSpatial-Bench-Placement",
+        "RefSpatial-Bench-Unseen",
+        "RefSpatial-Grounding-PointPrompt-SAM3-SingleMask",
+        "RefSpatial-Grounding-2D-reasoning_template_qa-SAM3-SingleMask",
+        "RefSpatial-Grounding-3D-reasoning_template_qa-SAM3-SingleMask",
+        "RefSpatial-Grounding-3D-vacant_qa-SAM3-SingleMask",
+        "RefSpatial-Grounding-Simulator-metadata-SAM3-SingleMask",
+    ]:
+        from . import qwen_grounding_point_in_mask_2d
+
+        res = qwen_grounding_point_in_mask_2d.compute_score(solution_str, ground_truth)
+    elif data_source == "qwen_grounding_bbox_2d":
+        from . import qwen_grounding_bbox_2d
+
+        res = qwen_grounding_bbox_2d.compute_score(solution_str, ground_truth)
+    elif data_source == "ShareRobot-Aff":
+        from . import share_robot_aff
+
+        res = share_robot_aff.compute_score(solution_str, ground_truth)
+    elif data_source == "ShareRobot-Traj":
+        from . import share_robot_traj
+
+        res = share_robot_traj.compute_score(solution_str, ground_truth)
+    elif data_source in [
+        "BOPASK-Trajectory",
+        "BOPASK-Trajectory-Agent",
+        "BOPASK-Object-Rearrangement",
+        "BOPASK-Object-Rearrangement-Agent",
+    ]:
+        from . import bopask
+
+        res = bopask.compute_score(solution_str, ground_truth)
+    elif data_source == "RoboSpatial-Home-Compatibility":
+        from . import yes_no_answer
+
+        res = yes_no_answer.compute_score(solution_str, ground_truth)
+    elif data_source in [
+        "InternData-N1-Embodied-R1.5-VLN",
+        "Nav-R2-OVON-Embodied-R1.5",
+        "NaVILA-Embodied-R1.5-R2R",
+        "NaVILA-Embodied-R1.5-RxR",
+    ]:
+        from . import vln_action_prefix
+
+        res = vln_action_prefix.compute_score(solution_str, ground_truth, extra_info=extra_info)
 
     else:
         raise NotImplementedError(f"Reward function is not implemented for {data_source=}")

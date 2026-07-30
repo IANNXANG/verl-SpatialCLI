@@ -20,6 +20,12 @@ from verl.experimental.reward_loop.reward_manager.base import RewardManagerBase
 from verl.utils.reward_score import default_compute_score
 
 
+def select_reward_response(decoded_response: str, extra_info: dict) -> str:
+    """Use an agent loop's explicit final answer when one is available."""
+    reward_response = extra_info.get("reward_response")
+    return reward_response if isinstance(reward_response, str) else decoded_response
+
+
 @register("naive")
 class NaiveRewardManager(RewardManagerBase):
     """The reward manager."""
@@ -54,6 +60,10 @@ class NaiveRewardManager(RewardManagerBase):
         response_str = await self.loop.run_in_executor(
             None, lambda: self.tokenizer.decode(valid_response_ids, skip_special_tokens=True)
         )
+        # Agentic rollouts train on the complete ReAct trajectory, while task
+        # rewards should grade only the final assistant answer. Agent loops may
+        # publish that answer through their tool extra fields.
+        response_str = select_reward_response(response_str, extra_info)
 
         extra_reward_kwargs = (
             {

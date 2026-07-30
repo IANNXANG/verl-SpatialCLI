@@ -24,6 +24,39 @@ from verl.utils.device import get_device_name
 from verl.workers.rollout.utils import ensure_async_iterator
 
 SGLANG_LORA_NAME = "verl_actor_lora_name"
+_BUCKET_MATERIALIZE_CHUNK_BYTES = 256 * 1024 * 1024
+
+
+def _tensor_nbytes(tensor: torch.Tensor) -> int:
+    return tensor.element_size() * tensor.numel()
+
+
+def _storage_nbytes(tensor: torch.Tensor) -> int:
+    try:
+        return tensor.untyped_storage().nbytes()
+    except AttributeError:
+        return tensor.storage().nbytes()
+    except RuntimeError:
+        return _tensor_nbytes(tensor)
+
+
+def _materialize_tensor_for_bucket(tensor: torch.Tensor) -> torch.Tensor:
+    """Compact only tensors that are views or non-contiguous, copying large views in bounded chunks."""
+    tensor_nbytes = _tensor_nbytes(tensor)
+    if tensor.is_contiguous() and _storage_nbytes(tensor) == tensor_nbytes:
+        return tensor
+
+    out = torch.empty_like(tensor, memory_format=torch.contiguous_format)
+    if tensor.dim() == 0 or tensor.shape[0] <= 1:
+        out.copy_(tensor)
+        return out
+
+    row_bytes = max(1, tensor_nbytes // tensor.shape[0])
+    rows_per_chunk = max(1, _BUCKET_MATERIALIZE_CHUNK_BYTES // row_bytes)
+    for start in range(0, tensor.shape[0], rows_per_chunk):
+        end = min(start + rows_per_chunk, tensor.shape[0])
+        out[start:end].copy_(tensor[start:end])
+    return out
 
 
 def broadcast_pyobj(
@@ -98,13 +131,14 @@ async def get_named_tensor_buckets(
     current_size = 0
     async for name, tensor in ensure_async_iterator(iterable):
         tensor_size = tensor.element_size() * tensor.numel()
+        tensor = _materialize_tensor_for_bucket(tensor)
         if current_size + tensor_size > bucket_bytes:
             if current_bucket:
                 yield current_bucket
-            current_bucket = [(name, tensor.clone())]
+            current_bucket = [(name, tensor)]
             current_size = tensor_size
         else:
-            current_bucket.append((name, tensor.clone()))
+            current_bucket.append((name, tensor))
             current_size += tensor_size
 
     if current_bucket:

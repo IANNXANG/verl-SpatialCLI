@@ -77,6 +77,17 @@ logger.setLevel(os.getenv("VERL_LOGGING_LEVEL", "WARN"))
 DEFAULT_ROUTING_CACHE_SIZE = 10000
 
 
+def route_agent_names(
+    data_sources: list[Any] | np.ndarray,
+    *,
+    default_agent_loop: str,
+    data_source_agent_loops: dict[str, str] | None,
+) -> np.ndarray:
+    """Resolve exact per-source agent-loop routing with a direct fallback."""
+    routes = dict(data_source_agent_loops or {})
+    return np.array([routes.get(str(source), default_agent_loop) for source in data_sources], dtype=object)
+
+
 class AgentLoopMetrics(BaseModel):
     """Agent loop performance metrics."""
 
@@ -516,7 +527,12 @@ class AgentLoopWorker:
         # by default, we assume it's a single turn agent
         if "agent_name" not in batch.non_tensor_batch:
             default_agent_loop = config.agent.default_agent_loop
-            batch.non_tensor_batch["agent_name"] = np.array([default_agent_loop] * len(batch), dtype=object)
+            data_sources = batch.non_tensor_batch.get("data_source", np.array([""] * len(batch), dtype=object))
+            batch.non_tensor_batch["agent_name"] = route_agent_names(
+                data_sources,
+                default_agent_loop=default_agent_loop,
+                data_source_agent_loops=config.agent.data_source_agent_loops,
+            )
 
         if "index" in batch.non_tensor_batch:
             index = batch.non_tensor_batch["index"]
@@ -816,10 +832,38 @@ class AgentLoopWorker:
             mm_token_type_ids = torch.zeros_like(input_ids)
             image_token_id = get_processor_token_id(self.processor, "image")
             video_token_id = get_processor_token_id(self.processor, "video")
-            if image_token_id is not None:
-                mm_token_type_ids[0][input_ids[0] == image_token_id] = 1
-            if video_token_id is not None:
-                mm_token_type_ids[0][input_ids[0] == video_token_id] = 2
+
+            def mark_existing_vision_groups(token_id: Optional[int], token_type: int, num_groups: int) -> None:
+                if token_id is None or num_groups <= 0:
+                    return
+                token_positions = (input_ids[0] == token_id).nonzero(as_tuple=False).flatten()
+                if token_positions.numel() == 0:
+                    return
+
+                prev_pos = None
+                marked_groups = 0
+                group_start = None
+                for pos_tensor in token_positions:
+                    pos = int(pos_tensor.item())
+                    if group_start is None:
+                        group_start = pos
+                    elif prev_pos is not None and pos != prev_pos + 1:
+                        mm_token_type_ids[0, group_start : prev_pos + 1] = token_type
+                        marked_groups += 1
+                        if marked_groups >= num_groups:
+                            return
+                        group_start = pos
+                    prev_pos = pos
+
+                if group_start is not None and marked_groups < num_groups:
+                    mm_token_type_ids[0, group_start : prev_pos + 1] = token_type
+
+            image_grid_thw = multi_modal_kwargs["image_grid_thw"]
+            video_grid_thw = multi_modal_kwargs["video_grid_thw"]
+            num_image_groups = int(image_grid_thw.shape[0]) if image_grid_thw is not None else 0
+            num_video_groups = int(video_grid_thw[:, 0].sum().item()) if video_grid_thw is not None else 0
+            mark_existing_vision_groups(image_token_id, 1, num_image_groups)
+            mark_existing_vision_groups(video_token_id, 2, num_video_groups)
             multi_modal_kwargs["mm_token_type_ids"] = mm_token_type_ids
 
         # Model's get_rope_index has been dynamically bind to the processor.
@@ -978,7 +1022,7 @@ class AgentLoopWorker:
 
         # add reward_extra_info to non_tensor_batch
         reward_extra_infos = [input.extra_fields.get("reward_extra_info", {}) for input in inputs]
-        reward_extra_keys = list(reward_extra_infos[0].keys())
+        reward_extra_keys = sorted(set.intersection(*(set(info.keys()) for info in reward_extra_infos)))
         for key in reward_extra_keys:
             non_tensor_batch[key] = np.array([info[key] for info in reward_extra_infos])
 
@@ -997,6 +1041,11 @@ class AgentLoopWorker:
             "min_global_steps",
             "max_global_steps",
             "extras",
+            # Agent-specific fields must be present for every worker chunk.
+            # Validation may mix MoBot and direct rollouts, and DataProto.concat
+            # requires an identical non-tensor schema across those chunks.
+            "reward_response",
+            "mobot_tool_call_count",
         }
         all_keys = set(key for input_item in inputs for key in input_item.extra_fields) | default_extra_keys
         for key in all_keys:
